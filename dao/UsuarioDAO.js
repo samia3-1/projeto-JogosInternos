@@ -12,33 +12,33 @@ class UsuarioDAO {
     }
 
     async inserirUsuario(usuario){
-        let { nome, cpf } = usuario
+        let { nome, id } = usuario
         const banco = await this.ConexaoBanco()
-        await banco.run('INSERT INTO usuario(nome, cpf) VALUES (?, ?)', nome, cpf)
+        await banco.run('INSERT INTO usuario(nome, id) VALUES (?, ?)', nome, id)
     }
 
     async atualizar(usuario){
-        let { nome, cpf } = usuario
+        let { nome, id } = usuario
         const banco = await this.ConexaoBanco()
-        await banco.run('UPDATE usuario SET nome = ? WHERE cpf = ?', cpf)
+        await banco.run('UPDATE usuario SET nome = ? WHERE id = ?', nome, id)
     }
-    async remover(cpf) {
-        const banco = await this.conexaoBanco()
-        await banco.run('DELETE FROM usuario WHERE cpf = ?', cpf)
+    async remover(id) {
+        const banco = await this.ConexaoBanco()
+        await banco.run('DELETE FROM usuario WHERE id = ?', id)
     }
 
-    async buscarPorCPF(cpf) {
-        const banco = await this.conexaoBanco()
-        const result = await banco.get('SELECT * FROM usuario WHERE cpf = ?', cpf)
-        return new Usuario(result.cpf, result.nome)
+    async buscarPorCPF(id) {
+        const banco = await this.ConexaoBanco()
+        const result = await banco.get('SELECT * FROM usuario WHERE id = ?', id)
+        return new Usuario(result.id, result.nome)
     }
 
     async buscarTodos() {
-        const banco = await this.conexaoBanco()
+        const banco = await this.ConexaoBanco()
         const result = await banco.all('SELECT * FROM usuario')
         let lista = []
         for (let registro of result)
-            lista.push(new Usuario(registro.cpf, registro.nome))
+            lista.push(new Usuario(registro.id, registro.nome))
         return lista
     }
 }

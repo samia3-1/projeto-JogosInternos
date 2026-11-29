@@ -1,9 +1,9 @@
 class Usuario{
-    cpf 
+    id
     nome
-    constructor(nome, cpf){
+    constructor(nome, id){
         this.nome = nome
-        this.cpf = cpf
+        this.id = id
     }
 }
 

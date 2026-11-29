@@ -6,3 +6,6 @@ Criei as tabelas Turma e Modalidade.
 
 ### 24/11/2026
 Criei as tabelas Atleta, Treinador e Adm.
+
+### 28/11/2026
+Criei as tabelas DAO: Adm, Treinador, Atleta, Partida, Modalidade, Inscricao, Turma, Equipe.

@@ -10,6 +10,32 @@ class AdmDAO {
         })
         return db
     }
+
+    async inserirAdm(adm){
+        let { id_usuario } = adm
+        const banco = await this.ConexaoBanco()
+        await banco.run('INSERT INTO adm(id_usuario) VALUES (?)', id_usuario)
+    }
+
+    async remover(id) {
+        const banco = await this.conexaoBanco()
+        await banco.run('DELETE FROM adm WHERE id_usuario = ?', id_usuario)
+    }
+
+    async buscarPorId(id) {
+        const banco = await this.conexaoBanco()
+        const result = await banco.get('SELECT a.id_usuario, u.nome FROM adm as a join usuario as u on a.id_usuario = u.id WHERE id = ?', id)
+        return new Adm(result.id_usuario, result.nome)
+    }
+
+    async buscarTodos() {
+        const banco = await this.conexaoBanco()
+        const result = await banco.all('SELECT a.id_usuario, u.nome FROM adm as a join usuario as a on a.id_usuario = u.id')
+        let lista = []
+        for (let registro of result)
+            lista.push(new Adm(registro.id_usuario, registro.nome))
+        return lista
+    }
 }
 
 module.exports = AdmDAO
