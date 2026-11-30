@@ -20,7 +20,7 @@ class PartidaDAO {
     }
 
     async atualizar(partida){
-        let { id_modal, horario, local, status, pontosA, pontosB } = partida
+        let { id, id_modal, horario, local, status, pontosA, pontosB } = partida
         const banco = await this.ConexaoBanco()
         await banco.run(
             'UPDATE partida SET id_modal = ?, horario = ?, local = ?, status = ?, pontosA = ?, pontosB = ? WHERE id = ?',
@@ -34,7 +34,8 @@ class PartidaDAO {
     async buscarPorId(id) {
         const banco = await this.ConexaoBanco()
         const result = await banco.get('SELECT * FROM partida WHERE id = ?', id)
-        return new Usuario(
+        if (!result) return null
+        return new Partida(
             result.id, result.id_modal, result.horario, result.local, result.status, result.pontosA, result.pontosB)
     }
 

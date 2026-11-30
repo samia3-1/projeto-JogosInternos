@@ -30,6 +30,7 @@ class TurmaDAO {
     async buscarPorId(id) {
         const banco = await this.ConexaoBanco()
         const result = await banco.get('SELECT * FROM turma WHERE id = ?', id)
+        if (!result) return null
         return new Turma(result.id, result.serie, result.classif)
     }
 

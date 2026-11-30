@@ -15,7 +15,7 @@ class ModalDAO {
         let { nome, local, gen, tipo, min, max } = modalidade
         const banco = await this.ConexaoBanco()
         await banco.run('INSERT INTO modalidade(nome, local, gen, tipo, min, max) VALUES ( ?, ?, ?, ?, ?, ?)',
-            id, nome, local, gen, tipo, min, max)
+             nome, local, gen, tipo, min, max)
     }
 
     async atualizar(modalidade){
@@ -32,6 +32,7 @@ class ModalDAO {
     async buscarPorId(id) {
         const banco = await this.ConexaoBanco()
         const result = await banco.get('SELECT * FROM modalidade WHERE id = ?', id)
+        if (!result) return null
         return new Modal(result.id, result.nome, result.local, result.gen, result.tipo, result.min, result.max)
     }
 

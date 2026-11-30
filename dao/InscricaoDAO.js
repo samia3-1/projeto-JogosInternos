@@ -34,6 +34,7 @@ class InscricaoDAO {
     async buscarPorId(id) {
         const banco = await this.ConexaoBanco()
         const result = await banco.get('SELECT * FROM inscricao WHERE id = ?', id)
+        if (!result) return null
         return new Inscricao(result.id,
                 result.esporte,
                 result.nasc,

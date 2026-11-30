@@ -27,10 +27,11 @@ class UsuarioDAO {
         await banco.run('DELETE FROM usuario WHERE id = ?', id)
     }
 
-    async buscarPorCPF(id) {
+    async buscarPorId(id) {
         const banco = await this.ConexaoBanco()
         const result = await banco.get('SELECT * FROM usuario WHERE id = ?', id)
-        return new Usuario(result.id, result.nome)
+        if (!result) return null
+        return new Usuario(result.nome, result.id)
     }
 
     async buscarTodos() {
@@ -38,7 +39,7 @@ class UsuarioDAO {
         const result = await banco.all('SELECT * FROM usuario')
         let lista = []
         for (let registro of result)
-            lista.push(new Usuario(registro.id, registro.nome))
+            lista.push(new Usuario(registro.nome, registro.id))
         return lista
     }
 }

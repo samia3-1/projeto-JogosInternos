@@ -24,7 +24,9 @@ class TreinadorDAO {
 
     async buscarPorId(id) {
         const banco = await this.ConexaoBanco()
-        const result = await banco.get('SELECT t.id_usuario, u.nome FROM usuario as u join treinador as t on t.id_usuario = u.id WHERE id_usuario = ?', id)
+        const result = await banco.get(
+        'SELECT t.id_usuario, u.nome FROM usuario as u join treinador as t on t.id_usuario = u.id WHERE t.id_usuario = ?', id)
+        if (!result) return null
         return new Treinador(result.id_usuario, result.nome)
     }
 

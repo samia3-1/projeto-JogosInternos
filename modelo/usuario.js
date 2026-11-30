@@ -6,7 +6,7 @@ async function tabelaUsuario() {
 
     await db.exec(`
         CREATE TABLE IF NOT EXISTS usuario (
-            id TEXT PRIMARY KEY AUTOINCREMENT,
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
             nome TEXT NOT NULL
         );
     `);
