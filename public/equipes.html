@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jogos Internos - Equipes</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; background: #f2f4f8; }
+        header { background: #1b5e88; color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; }
+        header a { color: #fff; text-decoration: none; font-size: 14px; }
+        .container { max-width: 980px; margin: 24px auto; background: #fff; padding: 24px; border-radius: 6px; box-shadow: 0 1px 6px rgba(0,0,0,0.08); }
+        .topo { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        button { padding: 8px 14px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; }
+        .btn-novo { background: #1b5e88; color: #fff; }
+        .btn-editar { background: #ef6c00; color: #fff; margin-right: 6px; }
+        .btn-remover { background: #c62828; color: #fff; }
+        .btn-salvar { background: #2e7d32; color: #fff; }
+        .btn-voltar { background: #607d8b; color: #fff; margin-left: 8px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: left; font-size: 14px; }
+        th { background: #eceff1; }
+        .campo { margin-top: 12px; }
+        label { display: block; font-size: 14px; margin-bottom: 4px; }
+        input[type="text"], input[type="number"] { width: 100%; padding: 8px; box-sizing: border-box; }
+        .erro { color: #b00020; font-size: 13px; margin-top: 12px; }
+        .sucesso { color: #1b6e28; font-size: 13px; margin-top: 12px; }
+        .escondido { display: none; }
+    </style>
+</head>
+<body>
+    <header>
+        <strong>Jogos Internos - Equipes</strong>
+        <a href="/menu.html">Voltar ao Menu</a>
+    </header>
+
+    <div class="container">
+        <div id="tela-lista">
+            <div class="topo">
+                <h2>Lista de Equipes</h2>
+                <button id="btn-novo" class="btn-novo" type="button">Novo</button>
+            </div>
+
+            <div id="msg-lista"></div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Nome da Equipe</th>
+                        <th>ID Treinador</th>
+                        <th>Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="tabela-corpo"></tbody>
+            </table>
+        </div>
+
+        <div id="tela-form" class="escondido">
+            <h2 id="titulo-form">Nova Equipe</h2>
+
+            <form id="form-equipe" novalidate>
+                <input type="hidden" id="equipe-id">
+
+                <div class="campo">
+                    <label for="nome">Nome da Equipe</label>
+                    <input type="text" id="nome" name="nome" placeholder="Ex.: Falcons 2B">
+                </div>
+
+                <div class="campo">
+                    <label for="id_treinador">ID do Treinador</label>
+                    <input type="number" id="id_treinador" name="id_treinador" min="1">
+                </div>
+
+                <div id="msg-form" class="erro"></div>
+
+                <div style="margin-top: 18px;">
+                    <button type="submit" class="btn-salvar">Salvar</button>
+                    <button type="button" id="btn-voltar" class="btn-voltar">Voltar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/equipes.js"></script>
+</body>
+</html>

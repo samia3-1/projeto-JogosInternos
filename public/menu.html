@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jogos Internos - Menu</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; background: #f2f4f8; }
+        header { background: #1b5e88; color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; }
+        .usuario-area { display: flex; align-items: center; gap: 14px; font-size: 14px; }
+        .btn-sair { background: #c62828; color: #fff; border: none; padding: 7px 14px; border-radius: 4px; cursor: pointer; }
+        .container { display: flex; min-height: calc(100vh - 52px); }
+        nav { width: 230px; background: #263238; color: #fff; padding: 16px 0; }
+        nav a { display: block; color: #eceff1; text-decoration: none; padding: 10px 20px; font-size: 14px; }
+        nav a:hover { background: #37474f; }
+        main { flex: 1; padding: 24px; }
+        .card { background: #fff; padding: 20px; border-radius: 6px; box-shadow: 0 1px 6px rgba(0,0,0,0.08); }
+    </style>
+</head>
+<body>
+    <header>
+        <strong>Jogos Internos</strong>
+        <div class="usuario-area">
+            <span id="email-usuario"></span>
+            <button id="btn-sair" class="btn-sair" type="button">Sair</button>
+        </div>
+    </header>
+
+    <div class="container">
+        <nav>
+            <a href="/menu.html">Início</a>
+            <a href="/inscricoes.html">Inscrições</a>
+            <a href="/modalidade.html">Modalidades</a>
+            <a href="/equipes.html">Equipes</a>
+            <a href="/atletas.html">Atletas</a>
+            <a href="/partidas.html">Partidas</a>
+            <a href="/relatorios.html">Relatórios</a>
+        </nav>
+
+        <main>
+            <div class="card">
+                <h2>Bem-vindo aos Jogos Internos</h2>
+                <p id="boas-vindas">Carregando dados do usuário...</p>
+            </div>
+        </main>
+    </div>
+
+    <script src="/menu.js"></script>
+</body>
+</html>

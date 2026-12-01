@@ -1,9 +1,10 @@
-const Usuario = require('./usuarioClass.js')
+const Usuario = require('./usuarioClass.js');
 
-class Adm extends Usuario{
-    #id_usuario
-    constructor(id_usuario){
-        super();
+class Adm extends Usuario {
+    #id_usuario;
+
+    constructor(id_usuario, nome = null, email = null, senha = null) {
+        super(id_usuario, nome, email, senha);
         this.#id_usuario = id_usuario;
     }
 
@@ -13,7 +14,8 @@ class Adm extends Usuario{
 
     set id_usuario(id) {
         this.#id_usuario = id;
+        super.id = id;
     }
 }
 
-module.exports = Adm
+module.exports = Adm;

@@ -22,6 +22,7 @@ class EquipeDAO {
         const banco = await this.ConexaoBanco()
         await banco.run('UPDATE equipe SET nome = ?, id_treinador = ? WHERE id = ?', nome, id_treinador, id)
     }
+
     async remover(id) {
         const banco = await this.ConexaoBanco()
         await banco.run('DELETE FROM equipe WHERE id = ?', id)
@@ -30,6 +31,7 @@ class EquipeDAO {
     async buscarPorId(id) {
         const banco = await this.ConexaoBanco()
         const result = await banco.get('SELECT * FROM equipe WHERE id = ?', id)
+        if (!result) return null
         return new Equipe(result.id, result.nome, result.id_treinador)
     }
 

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jogos Internos - Relatórios</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; background: #f2f4f8; }
+        header { background: #1b5e88; color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; }
+        header a { color: #fff; text-decoration: none; font-size: 14px; }
+        .container { max-width: 1020px; margin: 24px auto; background: #fff; padding: 24px; border-radius: 6px; box-shadow: 0 1px 6px rgba(0,0,0,0.08); }
+        h2 { margin-top: 28px; font-size: 18px; color: #1b5e88; }
+        h2:first-child { margin-top: 0; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { border: 1px solid #ddd; padding: 9px; text-align: left; font-size: 14px; }
+        th { background: #eceff1; }
+        .filtro-linha { display: flex; gap: 10px; align-items: center; margin-top: 8px; }
+        input[type="text"] { padding: 7px 10px; }
+        button { padding: 7px 12px; background: #1b5e88; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
+        .erro { color: #b00020; font-size: 13px; margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <header>
+        <strong>Jogos Internos - Relatórios SQL</strong>
+        <a href="/menu.html">Voltar ao Menu</a>
+    </header>
+
+    <div class="container">
+        <div id="msg-erro" class="erro"></div>
+
+        <h2>1. Classificação por Modalidade</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Modalidade</th>
+                    <th>Equipe</th>
+                    <th>Pontos</th>
+                    <th>Vitórias</th>
+                    <th>Empates</th>
+                    <th>Derrotas</th>
+                    <th>Saldo</th>
+                </tr>
+            </thead>
+            <tbody id="corpo-classificacao"></tbody>
+        </table>
+
+        <h2>2. Agenda de Jogos</h2>
+        <div class="filtro-linha">
+            <input type="text" id="filtro-data" placeholder="Ex.: 2026-12-02 (opcional)">
+            <button type="button" id="btn-filtrar">Filtrar</button>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Horário</th>
+                    <th>Local</th>
+                    <th>Modalidade</th>
+                    <th>Confronto</th>
+                    <th>Placar</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody id="corpo-agenda"></tbody>
+        </table>
+
+        <h2>3. Quadro de Vitórias por Turma</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Turma</th>
+                    <th>Classificação</th>
+                    <th>Total de Vitórias</th>
+                </tr>
+            </thead>
+            <tbody id="corpo-vitorias"></tbody>
+        </table>
+    </div>
+
+    <script src="/relatorios.js"></script>
+</body>
+</html>
