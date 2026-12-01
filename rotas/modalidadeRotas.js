@@ -3,6 +3,7 @@ const router = express.Router();
 
 const ModalDAO = require('../dao/ModalDAO');
 const Modalidade = require('../modelo/modalClass.js');
+const { exigirAdm } = require('../middlewares/permissao');
 
 const modalDAO = new ModalDAO();
 
@@ -79,7 +80,7 @@ router.get('/:id', async (req, res) => {
     }
 });
 
-router.post('/', async (req, res) => {
+router.post('/', exigirAdm, async (req, res) => {
     try {
         const erroValidacao = validarModalidade(req.body);
         if (erroValidacao) {
@@ -108,7 +109,7 @@ router.post('/', async (req, res) => {
     }
 });
 
-router.put('/:id', async (req, res) => {
+router.put('/:id', exigirAdm, async (req, res) => {
     try {
         const id = Number(req.params.id);
         if (Number.isNaN(id) || id <= 0) {
@@ -147,7 +148,7 @@ router.put('/:id', async (req, res) => {
     }
 });
 
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', exigirAdm, async (req, res) => {
     try {
         const id = Number(req.params.id);
         if (Number.isNaN(id) || id <= 0) {

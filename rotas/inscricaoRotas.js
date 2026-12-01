@@ -6,6 +6,7 @@ const path = require('path');
 
 const InscricaoDAO = require('../dao/InscricaoDAO');
 const Inscricao = require('../modelo/inscricaoClass.js');
+const { exigirAdm } = require('../middlewares/permissao');
 
 const inscricaoDAO = new InscricaoDAO();
 const caminhoBanco = path.resolve(__dirname, '..', 'database.db');
@@ -149,7 +150,7 @@ router.get('/:id', async (req, res) => {
     }
 });
 
-router.post('/', async (req, res) => {
+router.post('/', exigirAdm, async (req, res) => {
     try {
         const mensagemErro = validarDados(req.body);
         if (mensagemErro) {
@@ -200,7 +201,7 @@ router.post('/', async (req, res) => {
     }
 });
 
-router.put('/:id', async (req, res) => {
+router.put('/:id', exigirAdm, async (req, res) => {
     try {
         const id = Number(req.params.id);
         if (Number.isNaN(id) || id <= 0) {
@@ -247,7 +248,7 @@ router.put('/:id', async (req, res) => {
     }
 });
 
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', exigirAdm, async (req, res) => {
     try {
         const id = Number(req.params.id);
         if (Number.isNaN(id) || id <= 0) {

@@ -13,6 +13,7 @@ if (lerCookie('logado') !== '1') {
     window.location.href = '/index.html';
 }
 
+const ehAdm = lerCookie('perfil') === 'adm';
 const telaLista = document.getElementById('tela-lista');
 const telaForm = document.getElementById('tela-form');
 const tabelaCorpo = document.getElementById('tabela-corpo');
@@ -20,6 +21,11 @@ const msgLista = document.getElementById('msg-lista');
 const msgForm = document.getElementById('msg-form');
 const tituloForm = document.getElementById('titulo-form');
 const form = document.getElementById('form-modalidade');
+const btnNovo = document.getElementById('btn-novo');
+
+if (!ehAdm && btnNovo) {
+    btnNovo.style.display = 'none';
+}
 
 function mostrarLista() {
     telaForm.classList.add('escondido');
@@ -28,6 +34,7 @@ function mostrarLista() {
 }
 
 function mostrarFormulario(titulo, dados = {}) {
+    if (!ehAdm) return;
     telaLista.classList.add('escondido');
     telaForm.classList.remove('escondido');
     tituloForm.textContent = titulo;
@@ -64,6 +71,11 @@ async function carregarModalidades() {
         }
 
         for (const item of lista) {
+            const acoesHtml = ehAdm
+                ? `<button type="button" class="btn-editar" data-id="${item.id}">Atualizar</button>
+                   <button type="button" class="btn-remover" data-id="${item.id}">Remover</button>`
+                : 'Somente leitura';
+
             const tr = document.createElement('tr');
             tr.innerHTML = `
                 <td>${item.id}</td>
@@ -73,21 +85,20 @@ async function carregarModalidades() {
                 <td>${item.tipo}</td>
                 <td>${item.min}</td>
                 <td>${item.max}</td>
-                <td>
-                    <button type="button" class="btn-editar" data-id="${item.id}">Atualizar</button>
-                    <button type="button" class="btn-remover" data-id="${item.id}">Remover</button>
-                </td>
+                <td>${acoesHtml}</td>
             `;
             tabelaCorpo.appendChild(tr);
         }
 
-        document.querySelectorAll('.btn-editar').forEach((btn) => {
-            btn.addEventListener('click', () => prepararEdicao(btn.dataset.id));
-        });
+        if (ehAdm) {
+            document.querySelectorAll('.btn-editar').forEach((btn) => {
+                btn.addEventListener('click', () => prepararEdicao(btn.dataset.id));
+            });
 
-        document.querySelectorAll('.btn-remover').forEach((btn) => {
-            btn.addEventListener('click', () => removerModalidade(btn.dataset.id));
-        });
+            document.querySelectorAll('.btn-remover').forEach((btn) => {
+                btn.addEventListener('click', () => removerModalidade(btn.dataset.id));
+            });
+        }
     } catch {
         msgLista.className = 'erro';
         msgLista.textContent = 'Erro de comunicação com o servidor.';
@@ -95,6 +106,7 @@ async function carregarModalidades() {
 }
 
 async function prepararEdicao(id) {
+    if (!ehAdm) return;
     try {
         const res = await fetch(`/modalidades/${id}`);
         const item = await res.json();
@@ -111,6 +123,7 @@ async function prepararEdicao(id) {
 }
 
 async function removerModalidade(id) {
+    if (!ehAdm) return;
     const confirmou = window.confirm(`Deseja realmente remover a modalidade #${id}?`);
     if (!confirmou) return;
 
@@ -160,6 +173,7 @@ function validarFront(payload) {
 
 form.addEventListener('submit', async (evento) => {
     evento.preventDefault();
+    if (!ehAdm) return;
     msgForm.textContent = '';
 
     const id = document.getElementById('modalidade-id').value.trim();
@@ -204,9 +218,11 @@ form.addEventListener('submit', async (evento) => {
     }
 });
 
-document.getElementById('btn-novo').addEventListener('click', () => {
-    mostrarFormulario('Nova Modalidade');
-});
+if (btnNovo) {
+    btnNovo.addEventListener('click', () => {
+        mostrarFormulario('Nova Modalidade');
+    });
+}
 
 document.getElementById('btn-voltar').addEventListener('click', () => {
     mostrarLista();
