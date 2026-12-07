@@ -8,20 +8,24 @@
         body { font-family: Arial, sans-serif; margin: 0; background: #f2f4f8; }
         header { background: #1b5e88; color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; }
         header a { color: #fff; text-decoration: none; font-size: 14px; }
-        .container { max-width: 980px; margin: 24px auto; background: #fff; padding: 24px; border-radius: 6px; box-shadow: 0 1px 6px rgba(0,0,0,0.08); }
+        .container { max-width: 1080px; margin: 24px auto; background: #fff; padding: 24px; border-radius: 6px; box-shadow: 0 1px 6px rgba(0,0,0,0.08); }
         .topo { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
         button { padding: 8px 14px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; }
         .btn-novo { background: #1b5e88; color: #fff; }
-        .btn-editar { background: #ef6c00; color: #fff; margin-right: 6px; }
-        .btn-remover { background: #c62828; color: #fff; }
+        .btn-editar { background: #ef6c00; color: #fff; margin-right: 6px; margin-bottom: 4px; }
+        .btn-remover { background: #c62828; color: #fff; margin-bottom: 4px; }
         .btn-salvar { background: #2e7d32; color: #fff; }
         .btn-voltar { background: #607d8b; color: #fff; margin-left: 8px; }
         table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-        th, td { border: 1px solid #ddd; padding: 10px; text-align: left; font-size: 14px; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: left; font-size: 14px; vertical-align: top; }
         th { background: #eceff1; }
+        .lista-membros { margin: 0; padding-left: 18px; }
+        .lista-membros li { margin-bottom: 4px; }
+        .badge-ok { color: #1b6e28; font-weight: bold; }
+        .badge-cheia { color: #b00020; font-weight: bold; }
         .campo { margin-top: 12px; }
         label { display: block; font-size: 14px; margin-bottom: 4px; }
-        input[type="text"], input[type="number"] { width: 100%; padding: 8px; box-sizing: border-box; }
+        input[type="text"], input[type="number"], select { width: 100%; padding: 8px; box-sizing: border-box; }
         .erro { color: #b00020; font-size: 13px; margin-top: 12px; }
         .sucesso { color: #1b6e28; font-size: 13px; margin-top: 12px; }
         .escondido { display: none; }
@@ -36,8 +40,17 @@
     <div class="container">
         <div id="tela-lista">
             <div class="topo">
-                <h2>Lista de Equipes</h2>
+                <h2>Equipes e Integrantes</h2>
                 <button id="btn-novo" class="btn-novo" type="button">Novo</button>
+            </div>
+
+            <div id="painel-treinador" class="escondido" style="background: #f8fafc; border: 1px solid #cfd8dc; border-radius: 6px; padding: 14px; margin-bottom: 16px;">
+                <h3 style="margin: 0 0 8px 0; font-size: 15px; color: #1b5e88;">Promover Usuário a Treinador (ADM)</h3>
+                <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+                    <input type="number" id="id-usuario-treinador" min="1" placeholder="ID do usuário (ex.: 2)" style="max-width: 220px;">
+                    <button type="button" id="btn-promover-treinador" class="btn-novo">Tornar Treinador</button>
+                </div>
+                <div id="lista-treinadores" style="margin-top: 8px; font-size: 13px; color: #455a64;"></div>
             </div>
 
             <div id="msg-lista"></div>
@@ -47,7 +60,11 @@
                     <tr>
                         <th>ID</th>
                         <th>Nome da Equipe</th>
+                        <th>Modalidade</th>
+                        <th>Turma</th>
                         <th>ID Treinador</th>
+                        <th>Vagas / Limite</th>
+                        <th>Participantes</th>
                         <th>Ações</th>
                     </tr>
                 </thead>
@@ -67,8 +84,25 @@
                 </div>
 
                 <div class="campo">
+                    <label for="modalidade">Modalidade da Equipe</label>
+                    <select id="modalidade" name="modalidade">
+                        <option value="">Selecione a modalidade...</option>
+                    </select>
+                </div>
+
+                <div class="campo">
+                    <label for="id_turma">ID da Turma (deixe vazio se aceitar qualquer turma)</label>
+                    <input type="number" id="id_turma" name="id_turma" min="1" placeholder="Ex.: 1">
+                </div>
+
+                <div class="campo">
                     <label for="id_treinador">ID do Treinador</label>
                     <input type="number" id="id_treinador" name="id_treinador" min="1">
+                </div>
+
+                <div class="campo">
+                    <label for="limite_max">Limite Máximo de Participantes</label>
+                    <input type="number" id="limite_max" name="limite_max" min="1" value="12">
                 </div>
 
                 <div id="msg-form" class="erro"></div>

@@ -6,11 +6,11 @@ const path = require('path');
 
 const InscricaoDAO = require('../dao/InscricaoDAO');
 const Inscricao = require('../modelo/inscricaoClass.js');
-const { exigirAdm } = require('../middlewares/permissao');
 
 const inscricaoDAO = new InscricaoDAO();
 const caminhoBanco = path.resolve(__dirname, '..', 'database.db');
 const LIMITE_MODALIDADES_ATLETA = Number(process.env.LIMITE_MODALIDADES_ATLETA || 3);
+const LIMITE_EQUIPE_PADRAO = Number(process.env.LIMITE_EQUIPE_PADRAO || 12);
 
 async function abrirDb() {
     return open({
@@ -19,13 +19,89 @@ async function abrirDb() {
     });
 }
 
-async function buscarMapaTurnos() {
+async function garantirEstruturaInscricao(db) {
+    const cols = await db.all('PRAGMA table_info(inscricao)');
+    if (!cols.length) return;
+
+    const temTipo = cols.some((c) => c.name === 'tipo_inscricao');
+    if (!temTipo) {
+        await db.exec("ALTER TABLE inscricao ADD COLUMN tipo_inscricao TEXT DEFAULT 'coletiva'");
+    }
+
+    const colEquipe = cols.find((c) => c.name === 'id_equipe');
+    if (colEquipe && Number(colEquipe.notnull) === 1) {
+        await db.exec('PRAGMA foreign_keys = OFF');
+        await db.exec('BEGIN TRANSACTION');
+        try {
+            const colsAtualizadas = await db.all('PRAGMA table_info(inscricao)');
+            const temTurno = colsAtualizadas.some((c) => c.name === 'turno');
+            const selectTurno = temTurno ? "COALESCE(turno, 'Manha')" : "'Manha'";
+
+            await db.exec(`
+                CREATE TABLE inscricao_nova (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    esporte TEXT NOT NULL,
+                    nasc TEXT NOT NULL,
+                    id_atleta INTEGER NOT NULL,
+                    id_turma INTEGER NOT NULL,
+                    id_equipe INTEGER,
+                    turno TEXT DEFAULT 'Manha',
+                    tipo_inscricao TEXT DEFAULT 'coletiva'
+                )
+            `);
+
+            await db.exec(`
+                INSERT INTO inscricao_nova (id, esporte, nasc, id_atleta, id_turma, id_equipe, turno, tipo_inscricao)
+                SELECT
+                    id,
+                    esporte,
+                    nasc,
+                    id_atleta,
+                    id_turma,
+                    id_equipe,
+                    ${selectTurno},
+                    COALESCE(tipo_inscricao, 'coletiva')
+                FROM inscricao
+            `);
+
+            await db.exec('DROP TABLE inscricao');
+            await db.exec('ALTER TABLE inscricao_nova RENAME TO inscricao');
+            await db.exec('COMMIT');
+        } catch (erro) {
+            await db.exec('ROLLBACK');
+            throw erro;
+        } finally {
+            await db.exec('PRAGMA foreign_keys = ON');
+        }
+    }
+}
+
+function obterSessao(req) {
+    const logado = req.cookies?.logado === '1';
+    const perfil = req.cookies?.perfil === 'adm' ? 'adm' : 'usuario';
+    const idUsuario = Number(req.cookies?.id_usuario);
+    return {
+        logado,
+        ehAdm: logado && perfil === 'adm',
+        idUsuario: !Number.isNaN(idUsuario) && idUsuario > 0 ? idUsuario : null
+    };
+}
+
+async function garantirAtleta(db, idUsuario) {
+    await db.run('INSERT OR IGNORE INTO atleta (id_usuario) VALUES (?)', [Number(idUsuario)]);
+}
+
+async function buscarMapaExtras() {
     const db = await abrirDb();
     try {
-        const linhas = await db.all('SELECT id, turno FROM inscricao');
+        await garantirEstruturaInscricao(db);
+        const linhas = await db.all('SELECT id, turno, tipo_inscricao FROM inscricao');
         const mapa = new Map();
         for (const linha of linhas) {
-            mapa.set(Number(linha.id), linha.turno || 'Manha');
+            mapa.set(Number(linha.id), {
+                turno: linha.turno || 'Manha',
+                tipo_inscricao: linha.tipo_inscricao || 'coletiva'
+            });
         }
         return mapa;
     } finally {
@@ -33,67 +109,149 @@ async function buscarMapaTurnos() {
     }
 }
 
-async function buscarTurnoPorId(id) {
+async function buscarExtrasPorId(id) {
     const db = await abrirDb();
     try {
-        const linha = await db.get('SELECT turno FROM inscricao WHERE id = ?', [Number(id)]);
-        return (linha && linha.turno) ? linha.turno : 'Manha';
+        await garantirEstruturaInscricao(db);
+        const linha = await db.get('SELECT turno, tipo_inscricao FROM inscricao WHERE id = ?', [Number(id)]);
+        return {
+            turno: (linha && linha.turno) ? linha.turno : 'Manha',
+            tipo_inscricao: (linha && linha.tipo_inscricao) ? linha.tipo_inscricao : 'coletiva'
+        };
     } finally {
         await db.close();
     }
 }
 
-async function salvarTurnoNoBanco(id, turno) {
+async function salvarExtrasNoBanco(id, turno, tipoInscricao) {
     const turnoLimpo = String(turno || 'Manha').trim();
+    const tipoLimpo = tipoInscricao === 'individual' ? 'individual' : 'coletiva';
     const db = await abrirDb();
     try {
-        await db.run('UPDATE inscricao SET turno = ? WHERE id = ?', [turnoLimpo, Number(id)]);
+        await garantirEstruturaInscricao(db);
+        await db.run(
+            'UPDATE inscricao SET turno = ?, tipo_inscricao = ? WHERE id = ?',
+            [turnoLimpo, tipoLimpo, Number(id)]
+        );
     } finally {
         await db.close();
     }
 }
 
-async function verificarLimiteAtleta(idAtleta, ignorarInscricaoId = null) {
-    const db = await abrirDb();
-    try {
-        let sql = `
-            SELECT COUNT(DISTINCT LOWER(TRIM(esporte))) AS total
-            FROM inscricao
-            WHERE id_atleta = ?
-        `;
-        const params = [Number(idAtleta)];
+async function verificarLimiteAtleta(db, idAtleta, ignorarInscricaoId = null) {
+    let sql = `
+        SELECT COUNT(DISTINCT LOWER(TRIM(esporte))) AS total
+        FROM inscricao
+        WHERE id_atleta = ?
+    `;
+    const params = [Number(idAtleta)];
 
-        if (ignorarInscricaoId) {
-            sql += ' AND id != ?';
-            params.push(Number(ignorarInscricaoId));
+    if (ignorarInscricaoId) {
+        sql += ' AND id != ?';
+        params.push(Number(ignorarInscricaoId));
+    }
+
+    const linha = await db.get(sql, params);
+    const totalAtual = linha ? Number(linha.total) : 0;
+
+    if (totalAtual >= LIMITE_MODALIDADES_ATLETA) {
+        return `O atleta já atingiu o limite máximo de ${LIMITE_MODALIDADES_ATLETA} modalidades.`;
+    }
+    return null;
+}
+
+async function verificarModalidadeEquipe(db, idEquipe, esporteInscricao) {
+    const cols = await db.all('PRAGMA table_info(equipe)');
+    const temModalidade = cols.some((c) => c.name === 'modalidade');
+    if (!temModalidade) return null;
+
+    const equipe = await db.get('SELECT id, nome, modalidade FROM equipe WHERE id = ?', [Number(idEquipe)]);
+    if (!equipe) {
+        return 'Equipe informada não encontrada.';
+    }
+
+    if (equipe.modalidade && String(equipe.modalidade).trim() !== '') {
+        const modEquipe = String(equipe.modalidade).trim().toLowerCase();
+        const modInsc = String(esporteInscricao || '').trim().toLowerCase();
+        if (modEquipe !== modInsc) {
+            return `A equipe "${equipe.nome}" é exclusiva da modalidade "${equipe.modalidade}".`;
         }
+    }
 
-        const linha = await db.get(sql, params);
-        const totalAtual = linha ? Number(linha.total) : 0;
+    return null;
+}
 
-        if (totalAtual >= LIMITE_MODALIDADES_ATLETA) {
-            return `O atleta já atingiu o limite máximo de ${LIMITE_MODALIDADES_ATLETA} modalidades.`;
-        }
+async function verificarTurmaEquipe(db, idEquipe, idTurmaInscricao) {
+    const cols = await db.all('PRAGMA table_info(equipe)');
+    const temTurma = cols.some((c) => c.name === 'id_turma');
+
+    if (!temTurma) {
         return null;
-    } finally {
-        await db.close();
     }
+
+    const equipe = await db.get('SELECT id, nome, id_turma FROM equipe WHERE id = ?', [Number(idEquipe)]);
+    if (!equipe) {
+        return 'Equipe informada não encontrada.';
+    }
+
+    if (equipe.id_turma !== null && equipe.id_turma !== undefined && Number(equipe.id_turma) > 0) {
+        if (Number(equipe.id_turma) !== Number(idTurmaInscricao)) {
+            return `A equipe "${equipe.nome}" pertence à turma #${equipe.id_turma} e só aceita participantes dessa turma.`;
+        }
+    }
+
+    return null;
 }
 
-function formatarInscricao(inscricao, turnoExtra = null) {
+async function verificarVagaEquipe(db, idEquipe, ignorarInscricaoId = null) {
+    const cols = await db.all('PRAGMA table_info(equipe)');
+    const temLimite = cols.some((c) => c.name === 'limite_max');
+
+    const equipe = temLimite
+        ? await db.get('SELECT id, nome, limite_max FROM equipe WHERE id = ?', [Number(idEquipe)])
+        : await db.get('SELECT id, nome FROM equipe WHERE id = ?', [Number(idEquipe)]);
+
+    if (!equipe) {
+        return 'Equipe informada não encontrada.';
+    }
+
+    const limiteMax = temLimite && equipe.limite_max ? Number(equipe.limite_max) : LIMITE_EQUIPE_PADRAO;
+
+    let sql = 'SELECT COUNT(*) AS total FROM inscricao WHERE id_equipe = ?';
+    const params = [Number(idEquipe)];
+
+    if (ignorarInscricaoId) {
+        sql += ' AND id != ?';
+        params.push(Number(ignorarInscricaoId));
+    }
+
+    const contagem = await db.get(sql, params);
+    const ocupadas = contagem ? Number(contagem.total) : 0;
+
+    if (ocupadas >= limiteMax) {
+        return `A equipe "${equipe.nome}" já atingiu o limite máximo de ${limiteMax} vagas.`;
+    }
+
+    return null;
+}
+
+function formatarInscricao(inscricao, extras = null) {
+    const tipo = extras?.tipo_inscricao || inscricao.tipo_inscricao || 'coletiva';
     return {
         id: inscricao.id,
         esporte: inscricao.esporte,
         nasc: inscricao.nasc,
         id_atleta: inscricao.id_atleta,
         id_turma: inscricao.id_turma,
-        id_equipe: inscricao.id_equipe,
-        turno: turnoExtra || inscricao.turno || 'Manha'
+        id_equipe: tipo === 'individual' ? null : inscricao.id_equipe,
+        turno: extras?.turno || inscricao.turno || 'Manha',
+        tipo_inscricao: tipo
     };
 }
 
-function validarDados(corpo) {
-    const { esporte, nasc, id_atleta, id_turma, id_equipe, turno } = corpo;
+function validarDados(corpo, exigirIdAtletaNoCorpo = true) {
+    const { esporte, nasc, id_atleta, id_turma, id_equipe, turno, tipo_inscricao } = corpo;
+    const tipo = tipo_inscricao === 'individual' ? 'individual' : 'coletiva';
 
     if (!esporte || !String(esporte).trim() || String(esporte).trim().length < 2) {
         return 'O campo esporte é obrigatório e deve ter pelo menos 2 caracteres.';
@@ -101,14 +259,36 @@ function validarDados(corpo) {
     if (!nasc || !String(nasc).trim()) {
         return 'O campo data de nascimento é obrigatório.';
     }
-    if (id_atleta === undefined || id_atleta === null || String(id_atleta).trim() === '' || Number.isNaN(Number(id_atleta)) || Number(id_atleta) <= 0) {
-        return 'Informe um ID de atleta válido (número maior que zero).';
+    if (exigirIdAtletaNoCorpo) {
+        if (
+            id_atleta === undefined ||
+            id_atleta === null ||
+            String(id_atleta).trim() === '' ||
+            Number.isNaN(Number(id_atleta)) ||
+            Number(id_atleta) <= 0
+        ) {
+            return 'Informe um ID de atleta válido (número maior que zero).';
+        }
     }
-    if (id_turma === undefined || id_turma === null || String(id_turma).trim() === '' || Number.isNaN(Number(id_turma)) || Number(id_turma) <= 0) {
+    if (
+        id_turma === undefined ||
+        id_turma === null ||
+        String(id_turma).trim() === '' ||
+        Number.isNaN(Number(id_turma)) ||
+        Number(id_turma) <= 0
+    ) {
         return 'Informe um ID de turma válido (número maior que zero).';
     }
-    if (id_equipe === undefined || id_equipe === null || String(id_equipe).trim() === '' || Number.isNaN(Number(id_equipe)) || Number(id_equipe) <= 0) {
-        return 'Informe um ID de equipe válido (número maior que zero).';
+    if (tipo === 'coletiva') {
+        if (
+            id_equipe === undefined ||
+            id_equipe === null ||
+            String(id_equipe).trim() === '' ||
+            Number.isNaN(Number(id_equipe)) ||
+            Number(id_equipe) <= 0
+        ) {
+            return 'Para inscrição coletiva, selecione ou informe uma equipe válida.';
+        }
     }
     if (!['Manha', 'Tarde', 'Noite'].includes(String(turno || '').trim())) {
         return 'Selecione um turno válido (Manha, Tarde ou Noite).';
@@ -119,10 +299,17 @@ function validarDados(corpo) {
 
 router.get('/', async (req, res) => {
     try {
+        const dbInit = await abrirDb();
+        try {
+            await garantirEstruturaInscricao(dbInit);
+        } finally {
+            await dbInit.close();
+        }
+
         const inscricoes = await inscricaoDAO.buscarTodos();
-        const mapaTurnos = await buscarMapaTurnos();
+        const mapaExtras = await buscarMapaExtras();
         res.status(200).json(
-            inscricoes.map((item) => formatarInscricao(item, mapaTurnos.get(Number(item.id))))
+            inscricoes.map((item) => formatarInscricao(item, mapaExtras.get(Number(item.id))))
         );
     } catch (erro) {
         console.error(erro);
@@ -142,25 +329,71 @@ router.get('/:id', async (req, res) => {
             return res.status(404).json({ erro: 'Inscrição não encontrada.' });
         }
 
-        const turnoBanco = await buscarTurnoPorId(id);
-        res.status(200).json(formatarInscricao(inscricao, turnoBanco));
+        const extras = await buscarExtrasPorId(id);
+        res.status(200).json(formatarInscricao(inscricao, extras));
     } catch (erro) {
         console.error(erro);
         res.status(500).json({ erro: 'Erro interno ao buscar inscrição.' });
     }
 });
 
-router.post('/', exigirAdm, async (req, res) => {
+router.post('/', async (req, res) => {
+    const sessao = obterSessao(req);
+    if (!sessao.logado || !sessao.idUsuario) {
+        return res.status(401).json({ erro: 'Usuário não autenticado.' });
+    }
+
     try {
-        const mensagemErro = validarDados(req.body);
+        const tipoLimpo = req.body.tipo_inscricao === 'individual' ? 'individual' : 'coletiva';
+        const idAtletaDefinido = sessao.ehAdm && req.body.id_atleta
+            ? Number(req.body.id_atleta)
+            : sessao.idUsuario;
+
+        const mensagemErro = validarDados(
+            { ...req.body, id_atleta: idAtletaDefinido, tipo_inscricao: tipoLimpo },
+            true
+        );
         if (mensagemErro) {
             return res.status(400).json({ erro: mensagemErro });
         }
 
-        const { esporte, nasc, id_atleta, id_turma, id_equipe, turno } = req.body;
-        const erroLimite = await verificarLimiteAtleta(Number(id_atleta));
-        if (erroLimite) {
-            return res.status(400).json({ erro: erroLimite });
+        const { esporte, nasc, id_turma, id_equipe, turno } = req.body;
+        const equipeDefinida = tipoLimpo === 'individual' ? null : Number(id_equipe);
+        const db = await abrirDb();
+
+        try {
+            await garantirEstruturaInscricao(db);
+
+            const usuarioExiste = await db.get('SELECT id FROM usuario WHERE id = ?', [idAtletaDefinido]);
+            if (!usuarioExiste) {
+                return res.status(404).json({ erro: 'Usuário/atleta não encontrado.' });
+            }
+
+            const erroLimite = await verificarLimiteAtleta(db, idAtletaDefinido);
+            if (erroLimite) {
+                return res.status(400).json({ erro: erroLimite });
+            }
+
+            if (tipoLimpo === 'coletiva') {
+                const erroModalidade = await verificarModalidadeEquipe(db, equipeDefinida, String(esporte).trim());
+                if (erroModalidade) {
+                    return res.status(400).json({ erro: erroModalidade });
+                }
+
+                const erroTurma = await verificarTurmaEquipe(db, equipeDefinida, Number(id_turma));
+                if (erroTurma) {
+                    return res.status(400).json({ erro: erroTurma });
+                }
+
+                const erroVaga = await verificarVagaEquipe(db, equipeDefinida);
+                if (erroVaga) {
+                    return res.status(400).json({ erro: erroVaga });
+                }
+            }
+
+            await garantirAtleta(db, idAtletaDefinido);
+        } finally {
+            await db.close();
         }
 
         const turnoLimpo = String(turno).trim();
@@ -168,40 +401,48 @@ router.post('/', exigirAdm, async (req, res) => {
             null,
             String(esporte).trim(),
             String(nasc).trim(),
-            Number(id_atleta),
+            idAtletaDefinido,
             Number(id_turma),
-            Number(id_equipe)
+            equipeDefinida
         );
         inscricao.turno = turnoLimpo;
+        inscricao.tipo_inscricao = tipoLimpo;
 
         await inscricaoDAO.inscrever(inscricao);
 
         if (inscricao.id) {
-            await salvarTurnoNoBanco(inscricao.id, turnoLimpo);
+            await salvarExtrasNoBanco(inscricao.id, turnoLimpo, tipoLimpo);
         } else {
-            const db = await abrirDb();
+            const dbPos = await abrirDb();
             try {
-                const ultima = await db.get('SELECT id FROM inscricao ORDER BY id DESC LIMIT 1');
+                const ultima = await dbPos.get('SELECT id FROM inscricao ORDER BY id DESC LIMIT 1');
                 if (ultima && ultima.id) {
                     inscricao.id = ultima.id;
-                    await salvarTurnoNoBanco(ultima.id, turnoLimpo);
+                    await salvarExtrasNoBanco(ultima.id, turnoLimpo, tipoLimpo);
                 }
             } finally {
-                await db.close();
+                await dbPos.close();
             }
         }
 
         res.status(201).json({
-            mensagem: 'Inscrição realizada com sucesso.',
-            inscricao: formatarInscricao(inscricao, turnoLimpo)
+            mensagem: tipoLimpo === 'individual'
+                ? 'Inscrição individual realizada com sucesso.'
+                : 'Inscrição coletiva realizada com sucesso.',
+            inscricao: formatarInscricao(inscricao, { turno: turnoLimpo, tipo_inscricao: tipoLimpo })
         });
     } catch (erro) {
         console.error(erro);
-        res.status(500).json({ erro: 'Erro interno ao realizar inscrição (verifique se atleta, turma e equipe existem).' });
+        res.status(500).json({ erro: 'Erro interno ao realizar inscrição (verifique se a turma existe).' });
     }
 });
 
-router.put('/:id', exigirAdm, async (req, res) => {
+router.put('/:id', async (req, res) => {
+    const sessao = obterSessao(req);
+    if (!sessao.logado || !sessao.idUsuario) {
+        return res.status(401).json({ erro: 'Usuário não autenticado.' });
+    }
+
     try {
         const id = Number(req.params.id);
         if (Number.isNaN(id) || id <= 0) {
@@ -213,15 +454,56 @@ router.put('/:id', exigirAdm, async (req, res) => {
             return res.status(404).json({ erro: 'Inscrição não encontrada para atualizar.' });
         }
 
-        const mensagemErro = validarDados(req.body);
+        const ehDono = Number(existente.id_atleta) === Number(sessao.idUsuario);
+        if (!sessao.ehAdm && !ehDono) {
+            return res.status(403).json({ erro: 'Você só pode alterar a sua própria inscrição.' });
+        }
+
+        const tipoLimpo = req.body.tipo_inscricao === 'individual' ? 'individual' : 'coletiva';
+        const idAtletaDefinido = sessao.ehAdm && req.body.id_atleta
+            ? Number(req.body.id_atleta)
+            : Number(existente.id_atleta);
+
+        const mensagemErro = validarDados(
+            { ...req.body, id_atleta: idAtletaDefinido, tipo_inscricao: tipoLimpo },
+            true
+        );
         if (mensagemErro) {
             return res.status(400).json({ erro: mensagemErro });
         }
 
-        const { esporte, nasc, id_atleta, id_turma, id_equipe, turno } = req.body;
-        const erroLimite = await verificarLimiteAtleta(Number(id_atleta), id);
-        if (erroLimite) {
-            return res.status(400).json({ erro: erroLimite });
+        const { esporte, nasc, id_turma, id_equipe, turno } = req.body;
+        const equipeDefinida = tipoLimpo === 'individual' ? null : Number(id_equipe);
+        const db = await abrirDb();
+
+        try {
+            await garantirEstruturaInscricao(db);
+
+            const erroLimite = await verificarLimiteAtleta(db, idAtletaDefinido, id);
+            if (erroLimite) {
+                return res.status(400).json({ erro: erroLimite });
+            }
+
+            if (tipoLimpo === 'coletiva') {
+                const erroModalidade = await verificarModalidadeEquipe(db, equipeDefinida, String(esporte).trim());
+                if (erroModalidade) {
+                    return res.status(400).json({ erro: erroModalidade });
+                }
+
+                const erroTurma = await verificarTurmaEquipe(db, equipeDefinida, Number(id_turma));
+                if (erroTurma) {
+                    return res.status(400).json({ erro: erroTurma });
+                }
+
+                const erroVaga = await verificarVagaEquipe(db, equipeDefinida, id);
+                if (erroVaga) {
+                    return res.status(400).json({ erro: erroVaga });
+                }
+            }
+
+            await garantirAtleta(db, idAtletaDefinido);
+        } finally {
+            await db.close();
         }
 
         const turnoLimpo = String(turno).trim();
@@ -229,18 +511,19 @@ router.put('/:id', exigirAdm, async (req, res) => {
             id,
             String(esporte).trim(),
             String(nasc).trim(),
-            Number(id_atleta),
+            idAtletaDefinido,
             Number(id_turma),
-            Number(id_equipe)
+            equipeDefinida
         );
         inscricao.turno = turnoLimpo;
+        inscricao.tipo_inscricao = tipoLimpo;
 
         await inscricaoDAO.atualizar(inscricao);
-        await salvarTurnoNoBanco(id, turnoLimpo);
+        await salvarExtrasNoBanco(id, turnoLimpo, tipoLimpo);
 
         res.status(200).json({
             mensagem: 'Inscrição atualizada com sucesso.',
-            inscricao: formatarInscricao(inscricao, turnoLimpo)
+            inscricao: formatarInscricao(inscricao, { turno: turnoLimpo, tipo_inscricao: tipoLimpo })
         });
     } catch (erro) {
         console.error(erro);
@@ -248,7 +531,12 @@ router.put('/:id', exigirAdm, async (req, res) => {
     }
 });
 
-router.delete('/:id', exigirAdm, async (req, res) => {
+router.delete('/:id', async (req, res) => {
+    const sessao = obterSessao(req);
+    if (!sessao.logado || !sessao.idUsuario) {
+        return res.status(401).json({ erro: 'Usuário não autenticado.' });
+    }
+
     try {
         const id = Number(req.params.id);
         if (Number.isNaN(id) || id <= 0) {
@@ -260,7 +548,26 @@ router.delete('/:id', exigirAdm, async (req, res) => {
             return res.status(404).json({ erro: 'Inscrição não encontrada para remover.' });
         }
 
+        const ehDono = Number(existente.id_atleta) === Number(sessao.idUsuario);
+        if (!sessao.ehAdm && !ehDono) {
+            return res.status(403).json({ erro: 'Você só pode cancelar ou sair da sua própria inscrição.' });
+        }
+
         await inscricaoDAO.remover(id);
+
+        const dbPos = await abrirDb();
+        try {
+            const restante = await dbPos.get(
+                'SELECT COUNT(*) AS total FROM inscricao WHERE id_atleta = ?',
+                [Number(existente.id_atleta)]
+            );
+            if (!restante || Number(restante.total) === 0) {
+                await dbPos.run('DELETE FROM atleta WHERE id_usuario = ?', [Number(existente.id_atleta)]);
+            }
+        } finally {
+            await dbPos.close();
+        }
+
         res.status(200).json({ mensagem: 'Inscrição removida com sucesso.' });
     } catch (erro) {
         console.error(erro);
